@@ -82,3 +82,4 @@ desktop.ini
 packages/db/src/generated/
 apps/website/playwright-report/
 apps/website/test-results/
+dist-web/

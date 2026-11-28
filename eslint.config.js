@@ -37,7 +37,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/consistent-type-imports': 'off' },
   },
   {
-    files: ['**/*.test.ts', '**/test/**/*.ts', '**/scripts/**/*.ts', 'packages/db/src/seed.ts', 'packages/design-tokens/src/emit-css.ts'],
+    files: ['**/*.test.ts', '**/e2e/**/*.ts', '**/test/**/*.ts', '**/scripts/**/*.ts', 'packages/db/src/seed.ts', 'packages/design-tokens/src/emit-css.ts'],
     rules: { 'no-console': 'off' },
   },
 );
