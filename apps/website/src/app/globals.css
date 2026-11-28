@@ -1,0 +1,92 @@
+@import 'tailwindcss';
+@import '@di/design-tokens/css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-bg: var(--di-background);
+  --color-surface: var(--di-surface);
+  --color-raised: var(--di-surface-raised);
+  --color-sunken: var(--di-surface-sunken);
+  --color-line: var(--di-border);
+  --color-line-strong: var(--di-border-strong);
+  --color-fg: var(--di-text);
+  --color-muted: var(--di-text-muted);
+  --color-subtle: var(--di-text-subtle);
+  --color-accent: var(--di-accent);
+  --color-accent-hover: var(--di-accent-hover);
+  --color-accent-fg: var(--di-accent-text);
+  --color-accent-soft: var(--di-accent-soft);
+  --color-danger: var(--di-danger);
+  --color-focus: var(--di-focus);
+
+  --color-ok: var(--di-status-healthy);
+  --color-ok-bg: var(--di-status-healthy-bg);
+  --color-warn: var(--di-status-degraded);
+  --color-warn-bg: var(--di-status-degraded-bg);
+  --color-suspect: var(--di-status-suspected);
+  --color-suspect-bg: var(--di-status-suspected-bg);
+  --color-down: var(--di-status-outage);
+  --color-down-bg: var(--di-status-outage-bg);
+  --color-unknown: var(--di-status-unknown);
+  --color-unknown-bg: var(--di-status-unknown-bg);
+  --color-maint: var(--di-status-maintenance);
+  --color-maint-bg: var(--di-status-maintenance-bg);
+
+  --font-sans: var(--font-inter), var(--di-font-sans);
+  --font-mono: var(--font-jetbrains), var(--di-font-mono);
+
+  --radius-sm: var(--di-radius-sm);
+  --radius-md: var(--di-radius-md);
+  --radius-lg: var(--di-radius-lg);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-accent-soft);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Thin hairline grid used as the marketing backdrop — the "ledger" motif. */
+.ledger-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-line) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-line) 70%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, black 30%, transparent 95%);
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton {
+  background: var(--color-sunken);
+  border-radius: var(--radius-sm);
+  animation: pulse-soft 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

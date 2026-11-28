@@ -141,6 +141,7 @@ export class ProblemFilter implements ExceptionFilter {
       detail = 'Malformed JSON body';
     }
 
+    if (status === 429) detail = 'Too many requests. Please wait a moment and try again.';
     if (status >= 500) {
       this.logger.error({ err: exception, path: req.url }, 'Unhandled error');
       detail = 'An unexpected error occurred';

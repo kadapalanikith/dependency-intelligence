@@ -80,3 +80,5 @@ desktop.ini
 
 # ---- Generated code ----
 packages/db/src/generated/
+apps/website/playwright-report/
+apps/website/test-results/

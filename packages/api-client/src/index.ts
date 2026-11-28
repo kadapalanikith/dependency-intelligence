@@ -156,8 +156,8 @@ export function createApiClient(opts: ApiClientOptions) {
     github: {
       status: (orgId: string) => get<T.GitHubStatusDto>(`${org(orgId)}/github`),
       installUrl: (orgId: string) => get<{ url: string }>(`${org(orgId)}/github/install-url`),
-      completeInstall: (orgId: string, installationId: string, state: string) =>
-        post<{ ok: true }>(`${org(orgId)}/github/installations`, { installationId, state }),
+      completeInstall: (orgId: string, installationId: string, state: string, code: string) =>
+        post<{ ok: true }>(`${org(orgId)}/github/installations`, { installationId, state, code }),
       syncRepositories: (orgId: string) => post<{ repositories: number }>(`${org(orgId)}/github/sync`),
       repositories: (orgId: string) => get<T.RepositoryDto[]>(`${org(orgId)}/repositories`),
       linkRepository: (orgId: string, repoId: string, projectId: string | null) =>

@@ -779,3 +779,17 @@ model PushToken {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+/// Messages from the public contact form.
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  topic     String
+  message   String
+  ip        String?
+  handledAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
