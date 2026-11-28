@@ -1,0 +1,37 @@
+{
+  "name": "@di/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@di/shared-types": "workspace:*",
+    "@renovatebot/pep440": "6.0.1",
+    "ipaddr.js": "2.5.0",
+    "semver": "7.8.6",
+    "smol-toml": "1.9.1",
+    "undici": "8.13.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/semver": "7.8.0",
+    "vitest": "5.1.2",
+    "@types/node": "24.19.4"
+  }
+}

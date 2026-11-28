@@ -1,0 +1,32 @@
+{
+  "name": "dependency-intelligence",
+  "private": true,
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r --workspace-concurrency=4 build",
+    "build:packages": "pnpm -r --filter \"./packages/*\" build",
+    "dev": "pnpm build:packages && pnpm --parallel --filter @di/api --filter @di/worker --filter @di/website dev",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @di/db migrate:deploy",
+    "db:migrate:dev": "pnpm --filter @di/db migrate:dev",
+    "db:seed": "pnpm --filter @di/db seed",
+    "db:generate": "pnpm --filter @di/db generate"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.15.0",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

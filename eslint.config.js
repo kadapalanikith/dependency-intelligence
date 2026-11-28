@@ -1,0 +1,37 @@
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import globals from 'globals';
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/dist/**',
+      '**/.next/**',
+      '**/.expo/**',
+      '**/node_modules/**',
+      '**/coverage/**',
+      '**/generated/**',
+      'apps/mobile/android/**',
+      'apps/mobile/ios/**',
+      'apps/website/next-env.d.ts',
+      '**/*.config.{js,cjs,mjs}',
+      'apps/mobile/babel.config.js',
+      'apps/mobile/metro.config.js',
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports', disallowTypeAnnotations: false }],
+      'no-console': ['warn', { allow: ['warn', 'error'] }],
+      eqeqeq: ['error', 'smart'],
+    },
+  },
+  {
+    files: ['**/*.test.ts', '**/test/**/*.ts', '**/scripts/**/*.ts', 'packages/db/src/seed.ts', 'packages/design-tokens/src/emit-css.ts'],
+    rules: { 'no-console': 'off' },
+  },
+);
