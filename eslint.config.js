@@ -31,6 +31,12 @@ export default tseslint.config(
     },
   },
   {
+    // NestJS DI reads constructor parameter types via emitDecoratorMetadata, so injected
+    // classes must stay value imports. Rewriting them to `import type` breaks injection.
+    files: ['apps/api/**/*.ts', 'apps/worker/**/*.ts'],
+    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
+  },
+  {
     files: ['**/*.test.ts', '**/test/**/*.ts', '**/scripts/**/*.ts', 'packages/db/src/seed.ts', 'packages/design-tokens/src/emit-css.ts'],
     rules: { 'no-console': 'off' },
   },

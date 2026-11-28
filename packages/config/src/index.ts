@@ -36,6 +36,9 @@ const shared = {
   GITHUB_APP_SLUG: z.string().optional(),
   GITHUB_APP_PRIVATE_KEY: pem.optional(),
   GITHUB_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** OAuth credentials of the GitHub App, used to verify the installing user owns the installation. */
+  GITHUB_CLIENT_ID: z.string().optional(),
+  GITHUB_CLIENT_SECRET: z.string().optional(),
   /** Optional token for GitHub Security Advisory API (higher rate limits). */
   GITHUB_ADVISORY_TOKEN: z.string().optional(),
 
@@ -110,5 +113,5 @@ export function loadEnv<S extends z.ZodType>(schema: S, source: Record<string, s
   return result.data;
 }
 
-export const isGitHubConfigured = (env: Pick<ApiEnv, 'GITHUB_APP_ID' | 'GITHUB_APP_PRIVATE_KEY'>) =>
-  !!env.GITHUB_APP_ID && !!env.GITHUB_APP_PRIVATE_KEY;
+export const isGitHubConfigured = (env: Pick<ApiEnv, 'GITHUB_APP_ID' | 'GITHUB_APP_PRIVATE_KEY' | 'GITHUB_APP_SLUG'>) =>
+  !!env.GITHUB_APP_ID && !!env.GITHUB_APP_PRIVATE_KEY && !!env.GITHUB_APP_SLUG;

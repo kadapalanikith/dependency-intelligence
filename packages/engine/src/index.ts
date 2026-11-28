@@ -9,3 +9,4 @@ export * from './health/classifier.js';
 export * from './risk/score.js';
 export * from './providers/statuspage.js';
 export * from './crypto/index.js';
+export * from './github/app.js';
