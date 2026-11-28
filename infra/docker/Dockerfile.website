@@ -1,0 +1,19 @@
+# docker build -f infra/docker/Dockerfile.website -t di-website .
+FROM node:24-bookworm-slim AS build
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm install --frozen-lockfile --filter "@di/website..." \
+ && pnpm --filter "@di/website..." build
+
+FROM node:24-bookworm-slim AS runtime
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build --chown=node:node /repo/apps/website/.next/standalone ./
+COPY --from=build --chown=node:node /repo/apps/website/.next/static ./apps/website/.next/static
+USER node
+EXPOSE 3000
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "apps/website/server.js"]

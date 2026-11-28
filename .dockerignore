@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.next
+**/.expo
+**/dist-web
+**/coverage
+**/test-results
+**/playwright-report
+**/src/generated
+.git
+.env
+.env.*
+!.env.example
+apps/mobile
+docs

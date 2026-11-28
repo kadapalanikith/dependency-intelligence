@@ -1,0 +1,24 @@
+# Image for the NestJS API or the BullMQ worker:
+#   docker build -f infra/docker/Dockerfile.service --build-arg APP=api -t di-api .
+#   docker build -f infra/docker/Dockerfile.service --build-arg APP=worker -t di-worker .
+FROM node:24-bookworm-slim AS build
+ARG APP
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile --filter "@di/${APP}..." \
+ && pnpm --filter "@di/${APP}..." build
+
+FROM node:24-bookworm-slim AS runtime
+ARG APP
+ENV NODE_ENV=production
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini && rm -rf /var/lib/apt/lists/* \
+ && corepack enable
+WORKDIR /repo
+COPY --from=build --chown=node:node /repo /repo
+USER node
+WORKDIR /repo/apps/${APP}
+EXPOSE 4000 4100
+# tini forwards SIGTERM so the app's graceful shutdown runs.
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "dist/main.js"]

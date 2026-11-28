@@ -10,14 +10,14 @@ Read this file first when resuming work.
 | 1 | Monorepo foundation | ✅ Done (api, worker, packages). Website + mobile scaffolded in M4 |
 | 2 | Infrastructure | ✅ Compose (Postgres 17, Redis 7, Mailpit), Prisma 7 migrations, seed, health checks |
 | 3 | Identity & organizations | ✅ Auth, RBAC, invitations, audit log, tenant guard |
-| 4 | Frontend foundations | ⏳ Next |
+| 4 | Frontend foundations | ✅ Website (marketing + dashboard) and mobile app, wired to the API |
 | 5 | Projects & GitHub | ✅ Backend (API + worker). UI in M4 |
 | 6 | Dependency discovery | ✅ npm + PyPI parsers, scan reconciliation, manual deps |
 | 7 | Health monitoring | ✅ Scheduler, SSRF-safe checks, classifier, metrics, provider status |
 | 8 | Security intelligence | ✅ OSV ingestion + dedup, optional GHSA REST, package metadata/deprecation |
 | 9 | Risk & impact | ✅ Correlation → incidents, impact analysis, explainable risk snapshots |
 | 10 | Notifications | ✅ Backend: email (SMTP), Expo push, in-app, preferences, dedup. Browser UI in M4 |
-| 11 | Production hardening | ⏳ |
+| 11 | Production hardening | ⏳ Dockerfiles, CI workflow, ops docs written — **not yet verified** (blocked: host disk full) |
 | 12 | Release readiness | ⏳ |
 
 Backend milestones 5–10 were implemented before the frontends because the UIs must consume
@@ -71,8 +71,33 @@ Running the worker against the seeded sample org produced, from real sources:
   win32-x64 prebuild loads fine. Linux containers use linux-x64 prebuilds.
 - Rate limiting is disabled when `NODE_ENV=test`; storage is Redis-backed in other envs.
 
+## Session 1 additions (2026-11-28, later)
+
+- Website: production build OK (26 routes). Playwright E2E against the live stack: all
+  marketing and dashboard tests passed (desktop + mobile viewport), including a new-user
+  journey with a real worker health check, SSRF rejection shown in the UI, and seeded data.
+  The contact test runs desktop-only because that endpoint is limited to 5/hour/IP by design.
+- Mobile: tsc clean, expo-doctor 20/20, `expo export` for android/ios/web succeeds (Hermes
+  bytecode), `expo prebuild --platform android` succeeds. Web target verified with Playwright
+  against the live API (`MOBILE_WEB_URL`, gated spec).
+- Not done: native Android compile (no JDK/Android SDK on this machine) and iOS build
+  (requires macOS or EAS Build). `eas.json` is provided.
+- Resilience observed: Docker restarted mid-session; API and worker reconnected to Postgres
+  and Redis automatically without a process restart.
+
+## BLOCKER (current)
+
+Drive C: has 0 bytes free. Docker Desktop's storage went read-only, so container builds and
+runs fail with "read-only file system". The API image built once successfully before this;
+running it was not verified. All dev processes were stopped. Resolve by freeing space on C:
+(or moving Docker Desktop's disk image to D:), then restart Docker Desktop.
+
 ## Next actions
 
-1. M4: website (marketing + dashboard) and mobile app against the API.
-2. M11: Dockerfiles, CI workflow, ops docs (deployment, backups).
-3. M12: Playwright E2E, readiness report.
+1. After disk space is freed: `docker compose up -d`; build all three images (`infra/docker`)
+   and run them against Compose (pass PEMs via `-e`, not `--env-file`). Remove the stale
+   `di-api:dev` image.
+2. Push and confirm the GitHub Actions CI run passes (workflow written, never executed).
+3. Remaining features: email verification and password reset, Web Push (VAPID), AWS/Stripe
+   provider status (no Statuspage API), end-to-end verification with a real GitHub App.
+4. M12: release-readiness report after 1–3.
