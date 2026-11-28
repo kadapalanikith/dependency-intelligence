@@ -60,7 +60,11 @@ export class QueueService implements OnApplicationShutdown {
     return this.queue(QUEUES.correlation).add(data.type, data);
   }
   risk(data: RiskJob) {
-    return this.queue(QUEUES.risk).add('compute', data, { jobId: `risk-${data.organizationId}-${Math.floor(Date.now() / 30_000)}` });
+    // Debounced per org (see worker RISK_DEBOUNCE); always recomputes the whole org.
+    return this.queue(QUEUES.risk).add('compute', { organizationId: data.organizationId }, {
+      delay: 3000,
+      deduplication: { id: `risk-${data.organizationId}`, ttl: 3000, extend: true, replace: true },
+    });
   }
   notify(data: NotificationJob) {
     return this.queue(QUEUES.notifications).add(data.event, data);

@@ -34,6 +34,7 @@ export const CLASSIFIER_RULES = {
   window: 10,
   flappingFailureRatio: 0.3,
   latencySamples: 3,
+  recoveryChecks: 3,
 } as const;
 
 /**
@@ -47,7 +48,7 @@ export const CLASSIFIER_RULES = {
  *   2 consecutive failures                  → SUSPECTED_OUTAGE
  *   1 failure + provider incident           → SUSPECTED_OUTAGE
  *   1 failure                               → DEGRADED (awaiting confirmation)
- *   ≥30% failures in window (flapping)      → DEGRADED
+ *   ≥30% failures in window and a failure in the last 3 (flapping/recovering) → DEGRADED
  *   median latency of last 3 > threshold    → DEGRADED
  *   otherwise                               → HEALTHY
  */
@@ -104,8 +105,11 @@ export function classifyHealth(
   if (consecutive === 1) {
     return out('DEGRADED', 'Latest check failed; awaiting confirmation');
   }
-  if (considered.length >= 5 && recentFailures / considered.length >= R.flappingFailureRatio) {
-    return out('DEGRADED', `${recentFailures} of last ${considered.length} checks failed (intermittent)`);
+  // Intermittent failures only count while one occurred recently, so after an outage the
+  // service returns to HEALTHY after `recoveryChecks` consecutive passes.
+  const recentFailure = considered.slice(0, R.recoveryChecks).some((o) => !isUp(o, cfg));
+  if (recentFailure && considered.length >= 5 && recentFailures / considered.length >= R.flappingFailureRatio) {
+    return out('DEGRADED', `${recentFailures} of last ${considered.length} checks failed (intermittent or recovering)`);
   }
   if (median !== null && median > cfg.degradedLatencyMs) {
     return out('DEGRADED', `Median latency ${median} ms exceeds ${cfg.degradedLatencyMs} ms threshold`);

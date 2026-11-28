@@ -64,8 +64,11 @@ describe('classifyHealth', () => {
     expect(classifyHealth([fail('BLOCKED'), fail('BLOCKED'), fail('BLOCKED')], cfg).status).toBe('UNKNOWN');
   });
 
-  it('recovery after outage → HEALTHY', () => {
+  it('recovery after outage: DEGRADED while recovering, HEALTHY after 3 consecutive passes', () => {
     expect(classifyHealth([ok(), fail(), fail(), fail()], cfg).status).toBe('HEALTHY');
+    expect(classifyHealth([ok(), fail(), fail(), fail(), fail(), ok()], cfg).status).toBe('DEGRADED');
+    expect(classifyHealth([ok(), ok(), fail(), fail(), fail(), fail(), ok()], cfg).status).toBe('DEGRADED');
+    expect(classifyHealth([ok(), ok(), ok(), fail(), fail(), fail(), fail(), ok()], cfg).status).toBe('HEALTHY');
   });
 });
 

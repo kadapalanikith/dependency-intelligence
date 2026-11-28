@@ -1,0 +1,35 @@
+{
+  "name": "@di/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json && concurrently -k -n tsc,node \"tsc -p tsconfig.build.json --watch --preserveWatchOutput\" \"node --watch --env-file-if-exists=../../.env dist/main.js\"",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@di/config": "workspace:*",
+    "@di/db": "workspace:*",
+    "@di/engine": "workspace:*",
+    "@di/shared-types": "workspace:*",
+    "bullmq": "6.7.10",
+    "expo-server-sdk": "8.0.0",
+    "ioredis": "6.1.0",
+    "nodemailer": "10.5.0",
+    "pino": "10.4.0",
+    "semver": "7.8.6",
+    "@renovatebot/pep440": "6.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/nodemailer": "8.0.2",
+    "@types/semver": "7.8.0",
+    "concurrently": "9.2.1",
+    "dotenv": "17.4.2",
+    "pino-pretty": "13.2.0",
+    "vitest": "5.1.2"
+  }
+}
