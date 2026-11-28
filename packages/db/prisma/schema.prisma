@@ -1,0 +1,781 @@
+// Dependency Intelligence — data model.
+// Every organization-owned table carries organizationId and is queried with it.
+// Global (public) intelligence: Package, Advisory, AdvisoryAffected, Provider, ProviderIncident.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums (mirrored in packages/shared-types)
+// ---------------------------------------------------------------------------
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum Ecosystem {
+  npm
+  PyPI
+}
+
+enum DependencySource {
+  SCAN
+  MANUAL
+}
+
+enum ServiceCategory {
+  PAYMENTS
+  AI
+  CLOUD
+  DATABASE
+  CACHE
+  EMAIL
+  AUTH
+  STORAGE
+  MESSAGING
+  MONITORING
+  API
+  OTHER
+}
+
+enum Environment {
+  PRODUCTION
+  STAGING
+  DEVELOPMENT
+  OTHER
+}
+
+enum HealthStatus {
+  HEALTHY
+  DEGRADED
+  SUSPECTED_OUTAGE
+  CONFIRMED_OUTAGE
+  UNKNOWN
+  MAINTENANCE
+}
+
+enum CheckOutcome {
+  SUCCESS
+  HTTP_ERROR
+  TIMEOUT
+  DNS_FAILURE
+  TLS_FAILURE
+  CONNECTION_FAILURE
+  BLOCKED
+}
+
+enum HttpCheckMethod {
+  GET
+  HEAD
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MODERATE
+  LOW
+  UNRATED
+}
+
+enum SeveritySource {
+  DATABASE
+  CVSS_V3
+  CVSS_V4_LABEL
+  NONE
+}
+
+enum AdvisorySource {
+  OSV
+  GHSA
+}
+
+enum IncidentStatus {
+  OPEN
+  MONITORING
+  RESOLVED
+}
+
+enum IncidentKind {
+  OUTAGE
+  DEGRADATION
+  VULNERABILITY
+  PROVIDER
+  DEPRECATION
+}
+
+enum ProviderIncidentStatus {
+  INVESTIGATING
+  IDENTIFIED
+  MONITORING
+  RESOLVED
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  UNKNOWN
+}
+
+enum ScanStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum ScanTrigger {
+  MANUAL
+  WEBHOOK
+  INITIAL
+  SCHEDULED
+}
+
+enum NotificationEvent {
+  SERVICE_OUTAGE
+  SERVICE_DEGRADED
+  SERVICE_RECOVERED
+  CRITICAL_VULNERABILITY
+  MALICIOUS_PACKAGE
+  PROVIDER_INCIDENT
+  DEPENDENCY_DEPRECATED
+}
+
+enum NotificationChannel {
+  EMAIL
+  PUSH
+  IN_APP
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum Plan {
+  FREE
+  TEAM
+  BUSINESS
+  ENTERPRISE
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+  emailTokens   EmailToken[]
+  notifications Notification[]
+  preferences   NotificationPreference[]
+  pushTokens    PushToken[]
+  auditLogs     AuditLog[]               @relation("AuditActor")
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  familyId     String
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+}
+
+model EmailToken {
+  id        String       @id @default(cuid())
+  userId    String
+  purpose   TokenPurpose
+  tokenHash String       @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships   Membership[]
+  invitations   Invitation[]
+  projects      Project[]
+  installations GitHubInstallation[]
+  repositories  Repository[]
+  scans         Scan[]
+  dependencies  ProjectDependency[]
+  findings      Finding[]
+  services      Service[]
+  healthChecks  HealthCheck[]
+  statusChanges ServiceStatusChange[]
+  incidents     Incident[]
+  riskSnapshots RiskSnapshot[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  subscription  Subscription?
+  installStates GitHubInstallState[]
+}
+
+model Membership {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  role           Role
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+model Invitation {
+  id             String    @id @default(cuid())
+  organizationId String
+  email          String
+  role           Role
+  tokenHash      String    @unique
+  invitedById    String?
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model Subscription {
+  id                 String    @id @default(cuid())
+  organizationId     String    @unique
+  plan               Plan      @default(FREE)
+  status             String    @default("active")
+  seats              Int       @default(5)
+  externalCustomerId String?
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?
+  action         String
+  targetType     String
+  targetId       String?
+  metadata       Json     @default("{}")
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+// ---------------------------------------------------------------------------
+// Projects & GitHub
+// ---------------------------------------------------------------------------
+
+model Project {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  slug           String
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization  Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repositories  Repository[]
+  dependencies  ProjectDependency[]
+  services      Service[]
+  riskSnapshots RiskSnapshot[]
+  incidents     IncidentProject[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+}
+
+model GitHubInstallState {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  stateHash      String   @unique
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model GitHubInstallation {
+  id             String    @id @default(cuid())
+  organizationId String
+  installationId BigInt    @unique
+  accountLogin   String
+  accountType    String
+  suspendedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repositories Repository[]
+
+  @@index([organizationId])
+}
+
+model Repository {
+  id             String    @id @default(cuid())
+  organizationId String
+  installationId String
+  githubId       BigInt
+  fullName       String
+  defaultBranch  String
+  private        Boolean
+  htmlUrl        String
+  projectId      String?
+  archived       Boolean   @default(false)
+  removedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  installation GitHubInstallation  @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  project      Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  scans        Scan[]
+  dependencies ProjectDependency[]
+
+  @@unique([organizationId, githubId])
+  @@index([installationId])
+  @@index([projectId])
+}
+
+model Scan {
+  id              String      @id @default(cuid())
+  organizationId  String
+  repositoryId    String
+  status          ScanStatus  @default(QUEUED)
+  trigger         ScanTrigger
+  commitSha       String?
+  filesScanned    String[]
+  dependencyCount Int         @default(0)
+  parseErrors     Json        @default("[]")
+  error           String?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime    @default(now())
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repository   Repository          @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  dependencies ProjectDependency[]
+
+  @@index([repositoryId, createdAt(sort: Desc)])
+}
+
+model WebhookDelivery {
+  id         String   @id
+  event      String
+  receivedAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Dependencies (Package is global; ProjectDependency is tenant-owned)
+// ---------------------------------------------------------------------------
+
+model Package {
+  id                 String    @id @default(cuid())
+  ecosystem          Ecosystem
+  name               String
+  latestVersion      String?
+  deprecated         Boolean   @default(false)
+  deprecationMessage String?
+  lastReleaseAt      DateTime?
+  repositoryUrl      String?
+  metadataFetchedAt  DateTime?
+  metadataError      String?
+  vulnsCheckedAt     DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  dependencies ProjectDependency[]
+
+  @@unique([ecosystem, name])
+}
+
+model ProjectDependency {
+  id                 String           @id @default(cuid())
+  organizationId     String
+  projectId          String
+  packageId          String
+  repositoryId       String?
+  scanId             String?
+  version            String?
+  declaredConstraint String?
+  direct             Boolean?
+  dev                Boolean          @default(false)
+  source             DependencySource
+  manifestPath       String?
+  firstSeenAt        DateTime         @default(now())
+  lastSeenAt         DateTime         @default(now())
+  removedAt          DateTime?
+  updatedAt          DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  package      Package      @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  repository   Repository?  @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  scan         Scan?        @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  findings     Finding[]
+
+  @@index([organizationId, removedAt])
+  @@index([projectId])
+  @@index([packageId])
+  @@index([repositoryId])
+}
+
+// ---------------------------------------------------------------------------
+// Vulnerability intelligence
+// ---------------------------------------------------------------------------
+
+model Advisory {
+  id             String         @id @default(cuid())
+  source         AdvisorySource
+  sourceId       String         @unique
+  canonicalId    String
+  aliases        String[]
+  summary        String?
+  details        String?
+  severity       Severity
+  severitySource SeveritySource
+  cvssScore      Float?
+  cvssVector     String?
+  malicious      Boolean        @default(false)
+  publishedAt    DateTime?
+  modifiedAt     DateTime?
+  withdrawnAt    DateTime?
+  references     Json           @default("[]")
+  ingestedAt     DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  affected  AdvisoryAffected[]
+  findings  Finding[]
+  incidents Incident[]
+
+  @@index([canonicalId])
+  @@index([aliases], type: Gin)
+}
+
+model AdvisoryAffected {
+  id          String    @id @default(cuid())
+  advisoryId  String
+  ecosystem   Ecosystem
+  packageName String
+  ranges      Json      @default("[]")
+  versions    String[]
+  rangesText  String[]
+  patched     String[]
+
+  advisory Advisory @relation(fields: [advisoryId], references: [id], onDelete: Cascade)
+
+  @@index([ecosystem, packageName])
+  @@index([advisoryId])
+}
+
+/// A materialised match between a tenant's dependency and an advisory.
+model Finding {
+  id              String    @id @default(cuid())
+  organizationId  String
+  dependencyId    String
+  advisoryId      String
+  firstDetectedAt DateTime  @default(now())
+  resolvedAt      DateTime?
+  notifiedAt      DateTime?
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  dependency   ProjectDependency @relation(fields: [dependencyId], references: [id], onDelete: Cascade)
+  advisory     Advisory          @relation(fields: [advisoryId], references: [id], onDelete: Cascade)
+
+  @@unique([dependencyId, advisoryId])
+  @@index([organizationId, resolvedAt])
+  @@index([advisoryId])
+}
+
+// ---------------------------------------------------------------------------
+// Services & monitoring
+// ---------------------------------------------------------------------------
+
+model Service {
+  id                String          @id @default(cuid())
+  organizationId    String
+  projectId         String
+  name              String
+  category          ServiceCategory
+  environment       Environment     @default(PRODUCTION)
+  endpoint          String?
+  documentationUrl  String?
+  providerSlug      String?
+  monitoringEnabled Boolean         @default(false)
+  checkMethod       HttpCheckMethod @default(GET)
+  intervalSeconds   Int             @default(300)
+  timeoutMs         Int             @default(10000)
+  expectedStatusMin Int             @default(200)
+  expectedStatusMax Int             @default(399)
+  degradedLatencyMs Int             @default(2000)
+  status            HealthStatus    @default(UNKNOWN)
+  statusReason      String?
+  statusChangedAt   DateTime?
+  lastCheckedAt     DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  organization  Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project       Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  checks        HealthCheck[]
+  statusChanges ServiceStatusChange[]
+  incidents     Incident[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([providerSlug])
+}
+
+model HealthCheck {
+  id             String       @id @default(cuid())
+  organizationId String
+  serviceId      String
+  checkedAt      DateTime     @default(now())
+  outcome        CheckOutcome
+  httpStatus     Int?
+  latencyMs      Int?
+  error          String?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, checkedAt(sort: Desc)])
+}
+
+model ServiceStatusChange {
+  id             String       @id @default(cuid())
+  organizationId String
+  serviceId      String
+  fromStatus     HealthStatus
+  toStatus       HealthStatus
+  reason         String
+  at             DateTime     @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, at(sort: Desc)])
+}
+
+model Provider {
+  id           String    @id @default(cuid())
+  slug         String    @unique
+  name         String
+  baseUrl      String
+  homepage     String
+  format       String
+  lastPolledAt DateTime?
+  lastError    String?
+
+  incidents ProviderIncident[]
+}
+
+/// Provider-reported incidents — kept separate from our own monitoring observations.
+model ProviderIncident {
+  id           String                 @id @default(cuid())
+  providerId   String
+  externalId   String
+  title        String
+  status       ProviderIncidentStatus
+  impact       String?
+  components   String[]
+  startedAt    DateTime
+  resolvedAt   DateTime?
+  description  String?
+  url          String?
+  isMaintenance Boolean               @default(false)
+  source       String
+  firstSeenAt  DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  provider  Provider   @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  incidents Incident[]
+
+  @@unique([providerId, externalId])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// Incidents, risk, notifications
+// ---------------------------------------------------------------------------
+
+model Incident {
+  id                 String         @id @default(cuid())
+  organizationId     String
+  kind               IncidentKind
+  status             IncidentStatus @default(OPEN)
+  severity           Severity
+  title              String
+  summary            String?
+  serviceId          String?
+  advisoryId         String?
+  providerIncidentId String?
+  /// Set while the incident is open so only one open incident exists per subject; null once resolved.
+  openKey            String?        @unique
+  openedAt           DateTime       @default(now())
+  resolvedAt         DateTime?
+
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  service          Service?          @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  advisory         Advisory?         @relation(fields: [advisoryId], references: [id], onDelete: SetNull)
+  providerIncident ProviderIncident? @relation(fields: [providerIncidentId], references: [id], onDelete: SetNull)
+  events           IncidentEvent[]
+  projects         IncidentProject[]
+
+  @@index([organizationId, status, openedAt(sort: Desc)])
+}
+
+model IncidentEvent {
+  id         String   @id @default(cuid())
+  incidentId String
+  at         DateTime @default(now())
+  type       String
+  message    String
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, at])
+}
+
+model IncidentProject {
+  incidentId String
+  projectId  String
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([incidentId, projectId])
+}
+
+model RiskSnapshot {
+  id             String   @id @default(cuid())
+  organizationId String
+  projectId      String
+  score          Int
+  level          String
+  factors        Json
+  computedAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, computedAt(sort: Desc)])
+}
+
+model Notification {
+  id             String            @id @default(cuid())
+  organizationId String
+  userId         String
+  event          NotificationEvent
+  title          String
+  body           String
+  link           String?
+  /// Deduplication: one notification per user per subject+transition.
+  dedupKey       String
+  readAt         DateTime?
+  createdAt      DateTime          @default(now())
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries   NotificationDelivery[]
+
+  @@unique([userId, dedupKey])
+  @@index([organizationId, userId, createdAt(sort: Desc)])
+}
+
+model NotificationDelivery {
+  id             String              @id @default(cuid())
+  notificationId String
+  channel        NotificationChannel
+  status         DeliveryStatus      @default(PENDING)
+  attempts       Int                 @default(0)
+  error          String?
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+}
+
+model NotificationPreference {
+  userId String
+  event  NotificationEvent
+  email  Boolean           @default(true)
+  push   Boolean           @default(true)
+  inApp  Boolean           @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, event])
+}
+
+model PushToken {
+  id         String    @id @default(cuid())
+  userId     String
+  token      String    @unique
+  platform   String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  disabledAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

@@ -402,3 +402,65 @@ export interface GitHubStatusDto {
   appSlug: string | null;
   installations: { id: string; accountLogin: string; accountType: string; createdAt: string }[];
 }
+
+// ---------------------------------------------------------------------------
+// Background job contracts (API enqueues, worker consumes)
+// ---------------------------------------------------------------------------
+
+export const QUEUES = {
+  healthCheck: 'health-check',
+  repoScan: 'repo-scan',
+  vulnSync: 'vuln-sync',
+  packageMetadata: 'package-metadata',
+  providerStatus: 'provider-status',
+  correlation: 'correlation',
+  risk: 'risk',
+  notifications: 'notifications',
+} as const;
+export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
+
+export interface HealthCheckJob {
+  serviceId: string;
+}
+export interface RepoScanJob {
+  scanId: string;
+}
+export interface VulnSyncJob {
+  /** Specific package ids to (re)check; omitted = all packages due for a refresh. */
+  packageIds?: string[];
+}
+export interface PackageMetadataJob {
+  packageIds?: string[];
+}
+export interface ProviderStatusJob {
+  providerSlug?: string;
+}
+export interface CorrelationJob {
+  type: 'SERVICE_STATUS' | 'FINDINGS' | 'PROVIDER_INCIDENT';
+  organizationId?: string;
+  serviceId?: string;
+  providerIncidentId?: string;
+  findingIds?: string[];
+}
+export interface RiskJob {
+  organizationId: string;
+  projectIds?: string[];
+}
+export interface NotificationJob {
+  organizationId: string;
+  event: NotificationEvent;
+  title: string;
+  body: string;
+  link?: string;
+  /** Subject + transition, e.g. `service:abc:CONFIRMED_OUTAGE:2026-11-28T10`. */
+  dedupKey: string;
+  /** Limit recipients (default: all org members). */
+  userIds?: string[];
+}
+/** One-off transactional email (invitations etc.), sent on the notifications queue. */
+export interface TransactionalEmailJob {
+  kind: 'transactional';
+  to: string;
+  subject: string;
+  text: string;
+}

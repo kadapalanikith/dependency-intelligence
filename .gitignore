@@ -77,3 +77,6 @@ desktop.ini
 
 # ---- Claude local settings ----
 .claude/settings.local.json
+
+# ---- Generated code ----
+packages/db/src/generated/
