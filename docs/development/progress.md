@@ -92,9 +92,22 @@ runs fail with "read-only file system". The API image built once successfully be
 running it was not verified. All dev processes were stopped. Resolve by freeing space on C:
 (or moving Docker Desktop's disk image to D:), then restart Docker Desktop.
 
+### Update 2026-11-29
+
+Disk space was freed (C: 15.1 GB free), but Docker Desktop 4.100.1 now fails to start: the
+engine panics in bbolt (`assertion failed: Page expected to be: 12, but self identifies as 0`).
+The last write before the crash was containerd's metadata DB
+(`/var/lib/desktop-containerd/daemon/io.containerd.metadata.v1.bolt/meta.db`), which was
+corrupted while the disk was full. This DB indexes all images/snapshots (including other
+projects'). Docker Desktop only offers "Reset to factory defaults", which would delete all
+images, containers and volumes, so no repair was attempted without the owner's decision.
+A byte-size-verified backup of Docker's data disk was taken with Docker stopped:
+`D:\docker-backup-2026-11-29\docker_data.vhdx` (13,553,893,376 bytes). Image builds, container
+runs and the release-readiness report remain pending.
+
 ## Next actions
 
-1. After disk space is freed: `docker compose up -d`; build all three images (`infra/docker`)
+1. After Docker is repaired: `docker compose up -d`; build all three images (`infra/docker`)
    and run them against Compose (pass PEMs via `-e`, not `--env-file`). Remove the stale
    `di-api:dev` image.
 2. Push and confirm the GitHub Actions CI run passes (workflow written, never executed).
