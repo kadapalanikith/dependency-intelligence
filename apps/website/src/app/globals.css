@@ -33,7 +33,7 @@
   --color-maint: var(--di-status-maintenance);
   --color-maint-bg: var(--di-status-maintenance-bg);
 
-  --font-sans: var(--font-inter), var(--di-font-sans);
+  --font-sans: var(--font-archivo), var(--di-font-sans);
   --font-mono: var(--font-jetbrains), var(--di-font-mono);
 
   --radius-sm: var(--di-radius-sm);
@@ -45,48 +45,149 @@
   html {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    scroll-padding-top: 72px;
   }
   body {
-    background: var(--color-bg);
-    color: var(--color-fg);
+    background: var(--di-background);
+    color: var(--di-text);
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
-    font-feature-settings: 'cv11', 'ss01';
+  }
+  button,
+  [role='button'],
+  summary,
+  select {
+    cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--color-focus);
+    outline: 2px solid var(--di-focus);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-accent-soft);
+    background: color-mix(in oklab, var(--di-accent) 28%, transparent);
+  }
+  input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--di-accent);
   }
   .tabular {
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* Thin hairline grid used as the marketing backdrop — the "ledger" motif. */
-.ledger-grid {
-  background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--color-line) 70%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--color-line) 70%, transparent) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: linear-gradient(to bottom, black 30%, transparent 95%);
+@layer components {
+  /* Hand-written rules use --di-* directly: --color-* resolves once at :root and ignores .stage. */
+  /* The petrol stage. Token values are re-declared by @di/design-tokens; this paints them. */
+  .stage {
+    background-color: var(--di-background);
+    color: var(--di-text);
+  }
+  /* Display voice: Archivo's width axis opened up. Headings and key figures only. */
+  .display {
+    font-stretch: 112%;
+    font-weight: 600;
+    letter-spacing: -0.018em;
+    line-height: 1.12;
+  }
 }
 
-@keyframes pulse-soft {
-  50% {
-    opacity: 0.45;
+/* Unlayered so it overrides utilities on the cells. Below 640px, tables marked .stack become labelled records instead of scrolling sideways. */
+@media (max-width: 639px) {
+  .stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack,
+  .stack tbody,
+  .stack tr,
+  .stack td {
+    display: block;
+  }
+  .stack tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--di-border);
+  }
+  .stack td {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 3px 0;
+    border: 0;
+    text-align: left;
+    max-width: none;
+  }
+  .stack td[data-label]::before {
+    content: attr(data-label);
+    color: var(--di-text-subtle);
+    font-size: 12px;
+  }
+  .stack td:not([data-label]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stack td > button {
+    justify-self: start;
+    margin-left: -10px;
+  }
+  .stack td > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+.dense td {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+@keyframes sheen {
+  to {
+    background-position: -200% 0;
   }
 }
 .skeleton {
-  background: var(--color-sunken);
+  background: linear-gradient(90deg, var(--di-surface-sunken) 35%, color-mix(in oklab, var(--di-border) 70%, var(--di-surface-sunken)) 50%, var(--di-surface-sunken) 65%) 0 0 / 200% 100%;
   border-radius: var(--radius-sm);
-  animation: pulse-soft 1.6s ease-in-out infinite;
+  animation: sheen 1.8s linear infinite;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.rise {
+  animation: rise 160ms ease-out;
+}
+/* A signal travelling down a route. Decorative: the route is complete without it. */
+@keyframes travel {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.travel {
+  stroke-dasharray: 10 110;
+  animation: travel 3.2s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
+  .skeleton,
+  .rise,
+  .travel {
     animation: none;
+  }
+  .travel {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .stage {
+    border-bottom: 1px solid CanvasText;
   }
 }

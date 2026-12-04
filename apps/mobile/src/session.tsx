@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { ApiError, createApiClient } from '@di/api-client';
 import type { AuthTokensDto, OrganizationDto, UserDto } from '@di/shared-types';
 
@@ -66,7 +66,11 @@ export const errorMessage = (e: unknown) =>
   e instanceof ApiError ? (e.problem.errors?.[0]?.message ?? e.problem.detail ?? e.problem.title) : 'Network error. Check your connection.';
 
 interface SessionValue {
-  status: 'loading' | 'authenticated' | 'anonymous';
+  /** `offline`: a stored session exists but the server could not be reached to use it. */
+  status: 'loading' | 'authenticated' | 'anonymous' | 'offline';
+  orgState: 'loading' | 'ready' | 'none' | 'error';
+  /** Retry whatever start-up step failed. */
+  retry(): void;
   user: UserDto | null;
   signIn(email: string, password: string): Promise<void>;
   register(name: string, email: string, password: string): Promise<void>;
@@ -88,24 +92,31 @@ function SessionInner({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
+  const start = useCallback(async () => {
+    setStatus('loading');
+    try {
+      setSelected(await store.get(ORG_KEY));
+      const t = await refresh();
+      // A missing token is not proof of being signed out: only the server's 401 clears the stored one.
+      if (!t) return setStatus(refreshToken ? 'offline' : 'anonymous');
+      setUser(await api.auth.me());
+      setStatus('authenticated');
+    } catch {
+      setStatus(refreshToken ? 'offline' : 'anonymous');
+    }
+  }, []);
+
   useEffect(() => {
     onSignedOut = () => {
       setUser(null);
       setStatus('anonymous');
       queryClient.clear();
     };
-    (async () => {
-      setSelected(await store.get(ORG_KEY));
-      const t = await refresh();
-      if (!t) return setStatus('anonymous');
-      try {
-        setUser(await api.auth.me());
-        setStatus('authenticated');
-      } catch {
-        setStatus('anonymous');
-      }
-    })();
-  }, []);
+    void start();
+    // Refresh stale screens when the app returns to the foreground.
+    const sub = AppState.addEventListener('change', (st) => { if (Platform.OS !== 'web') focusManager.setFocused(st === 'active'); });
+    return () => sub.remove();
+  }, [start]);
 
   const orgsQ = useQuery({ queryKey: ['orgs'], queryFn: () => api.organizations.list(), enabled: status === 'authenticated' });
   const orgs = orgsQ.data ?? [];
@@ -134,6 +145,8 @@ function SessionInner({ children }: { children: React.ReactNode }) {
   const value = useMemo<SessionValue>(
     () => ({
       status,
+      orgState: org ? 'ready' : orgsQ.data ? 'none' : orgsQ.isError || orgsQ.fetchStatus === 'paused' ? 'error' : 'loading',
+      retry: () => void (status === 'offline' ? start() : orgsQ.refetch()),
       user,
       signIn,
       register,
@@ -148,7 +161,7 @@ function SessionInner({ children }: { children: React.ReactNode }) {
       },
       refetchOrgs: () => void orgsQ.refetch(),
     }),
-    [status, user, signIn, register, signOut, orgs, org, orgsQ],
+    [status, user, signIn, register, signOut, start, orgs, org, orgsQ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

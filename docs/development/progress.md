@@ -17,13 +17,13 @@ Read this file first when resuming work.
 | 8 | Security intelligence | ✅ OSV ingestion + dedup, optional GHSA REST, package metadata/deprecation |
 | 9 | Risk & impact | ✅ Correlation → incidents, impact analysis, explainable risk snapshots |
 | 10 | Notifications | ✅ Backend: email (SMTP), Expo push, in-app, preferences, dedup. Browser UI in M4 |
-| 11 | Production hardening | ⏳ Dockerfiles, CI workflow, ops docs written — **not yet verified** (blocked: host disk full) |
-| 12 | Release readiness | ⏳ |
+| 11 | Production hardening | ✅ Images built and run, restart verified. CI not yet green (unpushed fix) |
+| 12 | Release readiness | ⏳ Report written: `docs/release/release-readiness.md` |
 
 Backend milestones 5–10 were implemented before the frontends because the UIs must consume
 real API data; frontends are built next against the finished API.
 
-## Test status (executed 2026-11-28)
+## Test status (executed 2026-11-28; latest in the release-readiness report)
 
 | Suite | Command | Result |
 | --- | --- | --- |
@@ -64,7 +64,6 @@ Running the worker against the seeded sample org produced, from real sources:
 - Provider status: only Atlassian-Statuspage-compatible feeds (11 verified). AWS, Stripe,
   Datadog do not expose this API and are not supported yet.
 - npm "last release" uses the registry document's `modified` time (abbreviated metadata).
-- Email verification and password reset flows are not implemented yet (schema exists).
 - Web Push (service worker + VAPID) not implemented; browser notifications will use the
   Notification API while the dashboard is open.
 - Windows dev quirk: argon2's install hook reports failure (looks for node-gyp) but the bundled
@@ -85,7 +84,7 @@ Running the worker against the seeded sample org produced, from real sources:
 - Resilience observed: Docker restarted mid-session; API and worker reconnected to Postgres
   and Redis automatically without a process restart.
 
-## BLOCKER (current)
+## Blocker, resolved 2026-12-03 (Docker runs again, data kept)
 
 Drive C: has 0 bytes free. Docker Desktop's storage went read-only, so container builds and
 runs fail with "read-only file system". The API image built once successfully before this;
@@ -105,12 +104,31 @@ A byte-size-verified backup of Docker's data disk was taken with Docker stopped:
 `D:\docker-backup-2026-11-29\docker_data.vhdx` (13,553,893,376 bytes). Image builds, container
 runs and the release-readiness report remain pending.
 
+## Design system and UI redesign (2026-12-03)
+
+- "Load Path" design language: tokens, components and every website screen redesigned. See
+  `docs/design/design-system.md`.
+- Verified with fixtures: `e2e/design.spec.ts` (screens x widths x themes x states, axe WCAG
+  2.1 AA, interactions). Docker recovered during the session, so
+  `dashboard.spec.ts` (3/3) and `marketing.spec.ts` were also run against the live Compose stack.
+- Mobile app redesigned in Load Path (2026-12-04): projects, dependencies, notifications and
+  organization screens added; tablet rail and two-column layouts; offline and stale-data states.
+  Checked through the web target with fixtures (`e2e/mobile-design.spec.ts`, needs
+  `MOBILE_WEB_URL`). **Not** checked on Android or iOS devices or emulators.
+- Password reset and email verification: API, website pages and mobile request screen. API
+  integration tests pass and `e2e/email-links.spec.ts` passes against the live stack and Mailpit.
+  Verification does **not** restrict unconfirmed accounts; left unchanged on purpose and flagged as a
+  production release decision in `docs/release/release-readiness.md`.
+- Empty test packages: `@di/config` and `@di/api-client` hold security- and session-relevant
+  logic, so they got real tests rather than `passWithNoTests`. Root `pnpm test` runs packages one at
+  a time because the API and worker suites share a test database.
+- CI: last run failed at "Generate ephemeral secrets"; `edb8861` targets it but is not pushed, so later
+  CI steps have never run.
+
+- Dependencies: overrides for cross-spawn, effect and shell-quote advisories; Expo patch updates.
+
 ## Next actions
 
-1. After Docker is repaired: `docker compose up -d`; build all three images (`infra/docker`)
-   and run them against Compose (pass PEMs via `-e`, not `--env-file`). Remove the stale
-   `di-api:dev` image.
-2. Push and confirm the GitHub Actions CI run passes (workflow written, never executed).
-3. Remaining features: email verification and password reset, Web Push (VAPID), AWS/Stripe
-   provider status (no Statuspage API), end-to-end verification with a real GitHub App.
-4. M12: release-readiness report after 1–3.
+1. Review and commit; push; confirm the first green GitHub Actions run.
+2. Native builds and a device pass (Android, iOS).
+3. Verify against a real GitHub App; then Web Push and non-Statuspage providers (optional).

@@ -8,3 +8,8 @@ allowBuilds:
   argon2: true
   msgpackr-extract: true
   prisma: true
+# Patched releases of transitive build-tool packages (pnpm audit). Remove once parents catch up.
+overrides:
+  cross-spawn@^7: ^7.1.0
+  effect@^3: ^3.22.1
+  shell-quote@^1: ^1.8.5

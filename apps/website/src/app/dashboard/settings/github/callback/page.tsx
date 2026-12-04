@@ -33,7 +33,7 @@ function Callback() {
       });
   }, [orgId, params]);
   return (
-    <Panel title="Connecting GitHub">
+    <Panel className="mt-6" title="Connecting GitHub">
       {state === 'working' ? <p className="text-[13px] text-muted">Verifying the installation with GitHub…</p> : null}
       {state === 'done' ? <p className="text-[13px] text-ok">Connected. Link repositories to projects to start scanning.</p> : null}
       <FormError message={error} />

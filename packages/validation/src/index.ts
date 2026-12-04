@@ -58,6 +58,12 @@ export const changePasswordSchema = z.strictObject({
   newPassword: passwordSchema,
 });
 
+export const forgotPasswordSchema = z.strictObject({ email: emailSchema });
+
+const emailTokenSchema = z.string().min(32).max(128);
+export const resetPasswordSchema = z.strictObject({ token: emailTokenSchema, password: passwordSchema });
+export const verifyEmailSchema = z.strictObject({ token: emailTokenSchema });
+
 export const updateProfileSchema = z.strictObject({ name: trimmed(1, 100) });
 
 // ---------------------------------------------------------------------------

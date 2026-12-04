@@ -1,23 +1,21 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { AuthFrame } from './auth-screen';
 import { api, errorMessage, useSession } from './session';
-import { Button, Input, useTheme } from './ui';
+import { Button, FormError, Input } from './ui';
 
 export function NoOrg() {
-  const t = useTheme();
-  const { refetchOrgs, selectOrg } = useSession();
+  const { refetchOrgs, selectOrg, signOut } = useSession();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <View style={{ padding: 24, flex: 1, justifyContent: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-      <Text style={{ color: t.text, fontSize: 22, fontWeight: '700', marginBottom: 8 }}>Create your organization</Text>
-      <Text style={{ color: t.textMuted, marginBottom: 20 }}>Organizations hold your projects, dependencies and services. If you were invited, open the invitation link instead.</Text>
-      <Input label="Organization name" value={name} onChangeText={setName} />
-      {error ? <Text style={{ color: t.danger, marginBottom: 12 }}>{error}</Text> : null}
+    <AuthFrame title="Create your organization" note="It holds your projects, dependencies and services. If you were invited, open the invitation link instead.">
+      <Input label="Organization name" value={name} onChangeText={setName} maxLength={80} />
+      <FormError>{error}</FormError>
       <Button
-        title={busy ? 'Creating…' : 'Create organization'}
-        disabled={busy || name.trim().length < 2}
+        title="Create organization"
+        busy={busy}
+        disabled={name.trim().length < 2}
         onPress={async () => {
           setBusy(true);
           setError(null);
@@ -32,6 +30,7 @@ export function NoOrg() {
           }
         }}
       />
-    </View>
+      <Button title="Sign out" variant="secondary" onPress={() => void signOut()} />
+    </AuthFrame>
   );
 }

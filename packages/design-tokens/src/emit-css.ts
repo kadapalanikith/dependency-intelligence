@@ -1,7 +1,7 @@
 /** Build step: writes dist/tokens.css with light and dark CSS custom properties. */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { darkColors, lightColors, radius, typography, type ThemeColors } from './index.js';
+import { darkColors, lightColors, radius, stageColors, stageDarkOverrides, typography, type ThemeColors } from './index.js';
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
@@ -32,6 +32,13 @@ ${vars(lightColors)}
 .dark {
 ${vars(darkColors)}
   color-scheme: dark;
+}
+.stage {
+${vars(stageColors)}
+  color-scheme: dark;
+}
+.dark .stage {
+${Object.entries(stageDarkOverrides).map(([k, v]) => `  --di-${kebab(k)}: ${v};`).join('\n')}
 }
 `;
 

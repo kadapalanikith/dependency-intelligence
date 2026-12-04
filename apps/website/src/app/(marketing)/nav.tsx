@@ -19,19 +19,19 @@ export function MarketingNav() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
+    <header className="stage sticky top-0 z-30">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Link href="/" aria-label="Dependency Intelligence home">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-6 text-[13px] md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-7 text-sm lg:flex">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} aria-current={path === l.href ? 'page' : undefined} className={cn('text-muted hover:text-fg', path === l.href && 'text-fg')}>
+            <Link key={l.href} href={l.href} aria-current={path === l.href ? 'page' : undefined} className={cn('text-muted underline-offset-8 transition-colors hover:text-fg', path === l.href && 'text-fg underline decoration-accent decoration-2')}>
               {l.label}
             </Link>
           ))}
         </nav>
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           <ThemeToggle />
           <Link href="/login" className={buttonClass({ variant: 'ghost' })}>
             Sign in
@@ -40,14 +40,14 @@ export function MarketingNav() {
             Start free
           </Link>
         </div>
-        <button className="md:hidden" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button className="-mr-2.5 p-2.5 lg:hidden" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
       {open ? (
-        <nav aria-label="Mobile" className="border-t border-line px-6 py-3 md:hidden">
+        <nav aria-label="Mobile" className="border-t border-line px-6 py-3 lg:hidden">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="block py-2 text-sm" onClick={() => setOpen(false)}>
+            <Link key={l.href} href={l.href} className="block py-2.5 text-base" onClick={() => setOpen(false)}>
               {l.label}
             </Link>
           ))}

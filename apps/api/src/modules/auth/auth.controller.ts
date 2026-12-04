@@ -5,10 +5,13 @@ import type { Response } from 'express';
 import type { AuthTokensDto, UserDto } from '@di/shared-types';
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
+  resetPasswordSchema,
   updateProfileSchema,
+  verifyEmailSchema,
   type LoginInput,
   type RefreshInput,
   type RegisterInput,
@@ -23,6 +26,8 @@ export const REFRESH_COOKIE = 'di_rt';
 const COOKIE_PATH = '/api/v1/auth';
 /** Strict limits on credential endpoints (per client IP). */
 const AUTH_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+/** Endpoints that send email. */
+const EMAIL_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 
 @ApiTags('auth')
 @Controller('auth')
@@ -120,5 +125,40 @@ export class AuthController {
   @ZodBody(changePasswordSchema)
   async changePassword(@CurrentUser() user: AuthedUser, @Body(new ZodPipe(changePasswordSchema)) body: z.infer<typeof changePasswordSchema>) {
     await this.auth.changePassword(user.id, body.currentPassword, body.newPassword);
+  }
+
+  /** Always 202, whether or not the account exists. */
+  @Public()
+  @Throttle(EMAIL_LIMIT)
+  @Post('forgot-password')
+  @HttpCode(202)
+  @ZodBody(forgotPasswordSchema)
+  forgotPassword(@Body(new ZodPipe(forgotPasswordSchema)) body: z.infer<typeof forgotPasswordSchema>) {
+    this.auth.requestPasswordReset(body.email);
+  }
+
+  @Public()
+  @Throttle(AUTH_LIMIT)
+  @Post('reset-password')
+  @HttpCode(204)
+  @ZodBody(resetPasswordSchema)
+  async resetPassword(@Body(new ZodPipe(resetPasswordSchema)) body: z.infer<typeof resetPasswordSchema>) {
+    await this.auth.resetPassword(body.token, body.password);
+  }
+
+  @Public()
+  @Throttle(AUTH_LIMIT)
+  @Post('verify-email')
+  @HttpCode(204)
+  @ZodBody(verifyEmailSchema)
+  async verifyEmail(@Body(new ZodPipe(verifyEmailSchema)) body: z.infer<typeof verifyEmailSchema>) {
+    await this.auth.verifyEmail(body.token);
+  }
+
+  @Throttle(EMAIL_LIMIT)
+  @Post('resend-verification')
+  @HttpCode(202)
+  async resendVerification(@CurrentUser() user: AuthedUser) {
+    await this.auth.sendVerification(user.id);
   }
 }

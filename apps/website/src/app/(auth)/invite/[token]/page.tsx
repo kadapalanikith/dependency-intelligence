@@ -16,8 +16,8 @@ export default function InvitePage() {
 
   if (status === 'loading') return <div className="skeleton h-40" />;
   return (
-    <div className="rounded-lg border border-line bg-surface p-6">
-      <h1 className="text-lg font-semibold">Join an organization</h1>
+    <div>
+      <h1 className="display text-[28px]">Join an organization</h1>
       {status === 'anonymous' ? (
         <>
           <p className="mt-2 text-[13px] text-muted">Sign in or create an account with the email address the invitation was sent to.</p>

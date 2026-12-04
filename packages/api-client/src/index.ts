@@ -58,11 +58,17 @@ export function createApiClient(opts: ApiClientOptions) {
       const next = await opts.refresh();
       if (next) return raw<R>(method, path, body, false);
     }
-    if (res.status === 204) return undefined as R;
+    if (res.status === 204 || res.status === 202) return undefined as R;
     const text = await res.text();
-    const data = text ? JSON.parse(text) : undefined;
+    let data: unknown;
+    try {
+      data = text ? JSON.parse(text) : undefined;
+    } catch (e) {
+      // Gateways answer errors in HTML; only a malformed success is unexpected.
+      if (res.ok) throw e;
+    }
     if (!res.ok) {
-      throw new ApiError(res.status, data ?? { type: 'about:blank', title: res.statusText, status: res.status });
+      throw new ApiError(res.status, (data as T.ProblemDetails | undefined) ?? { type: 'about:blank', title: res.statusText, status: res.status });
     }
     return data as R;
   }
@@ -86,6 +92,10 @@ export function createApiClient(opts: ApiClientOptions) {
       updateProfile: (name: string) => patch<T.UserDto>('/auth/me', { name }),
       changePassword: (currentPassword: string, newPassword: string) =>
         post<void>('/auth/change-password', { currentPassword, newPassword }),
+      forgotPassword: (email: string) => post<void>('/auth/forgot-password', { email }),
+      resetPassword: (token: string, password: string) => post<void>('/auth/reset-password', { token, password }),
+      verifyEmail: (token: string) => post<void>('/auth/verify-email', { token }),
+      resendVerification: () => post<void>('/auth/resend-verification'),
     },
     organizations: {
       list: () => get<T.OrganizationDto[]>('/orgs'),

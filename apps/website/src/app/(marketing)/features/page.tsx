@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function Features() {
   return (
     <>
-      <Hero eyebrow="Features" title="From manifest to impact radius in one system.">
+      <Hero title="From manifest to impact radius in one system.">
         Every capability works from evidence you can inspect: the file a dependency came from, the advisory that matched it, the observations that confirmed an outage.
       </Hero>
       <Section title="Dependency discovery">
@@ -35,6 +35,7 @@ export default function Features() {
       <Section title="Notifications">
         <p>Email, mobile push and in-app notifications for outages, degradations, critical and malicious advisories, provider incidents and deprecations — with per-event, per-channel preferences and duplicate suppression.</p>
       </Section>
+      <div className="pb-16" />
     </>
   );
 }

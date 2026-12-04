@@ -1,7 +1,7 @@
 # Deployment & Operations
 
-> Status: images and CI are written; **the container images and CI pipeline have not yet been
-> fully verified** (see `docs/development/progress.md`).
+> Status (2026-12-04): all three images build and run locally, restart included. **The CI pipeline has
+> not yet passed on GitHub** (see `docs/release/release-readiness.md`).
 
 ## Images
 

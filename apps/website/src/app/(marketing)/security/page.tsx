@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Security', description: 'How Depende
 export default function Security() {
   return (
     <>
-      <Hero eyebrow="Security" title="Built for teams who read the fine print.">
+      <Hero title="Built for teams who read the fine print.">
         A product that monitors your supply chain has to be held to a higher standard than the supply chain itself. Here is what we do.
       </Hero>
       <Section title="Tenant isolation">

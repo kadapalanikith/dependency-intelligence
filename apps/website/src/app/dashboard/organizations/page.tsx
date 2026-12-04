@@ -3,12 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ROLES, type Role } from '@di/shared-types';
-import { Badge, Button, ErrorState, Field, FormError, Input, Mono, PageHeader, Panel, Select, Table, TableSkeleton, Td, Th, fmtDate, timeAgo } from '@/components/ui';
+import { Badge, Button, ErrorState, Field, FormError, Input, Mono, PageHeader, Panel, Select, Table, TableSkeleton, Td, Th, Tr, fmtDate, timeAgo, titleCase, useConfirm } from '@/components/ui';
 import { api, canAdmin, errorMessage, useOrg, useSession } from '@/lib/session';
 
 export default function OrganizationPage() {
   const { orgId, org, refetch } = useOrg();
   const { user } = useSession();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const admin = canAdmin(org?.role);
   const [error, setError] = useState<string | null>(null);
@@ -38,32 +39,32 @@ export default function OrganizationPage() {
   return (
     <>
       <PageHeader title="Organization" description={`Members, roles and invitations for ${org?.name}. Your role: ${org?.role.toLowerCase()}.`} />
-      <div className="mb-4"><FormError message={error} /></div>
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="mb-4 empty:hidden"><FormError message={error} /></div>
+      <div className="grid gap-6 xl:grid-cols-3">
         <Panel title="Members" className="xl:col-span-2" flush>
-          {members.isLoading ? <TableSkeleton cols={4} /> : members.isError ? <ErrorState error={members.error} /> : (
-            <Table>
-              <thead><tr><Th>Member</Th><Th>Role</Th><Th>Joined</Th><Th /></tr></thead>
+          {members.isLoading ? <TableSkeleton cols={4} /> : members.isError ? <ErrorState error={members.error} retry={() => members.refetch()} /> : (
+            <Table stack>
+              <thead><tr><Th>Member</Th><Th>Role</Th><Th>Joined</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
               <tbody>
                 {members.data!.map((m) => (
-                  <tr key={m.userId}>
-                    <Td><span className="font-medium">{m.name}</span>{m.userId === user?.id ? <Badge className="ml-1.5 bg-sunken text-subtle">you</Badge> : null}<p className="text-xs text-muted">{m.email}</p></Td>
-                    <Td>
+                  <Tr key={m.userId}>
+                    <Td><div><span className="text-sm font-semibold">{m.name}</span>{m.userId === user?.id ? <Badge className="ml-1.5 bg-sunken text-subtle">you</Badge> : null}<p className="text-xs text-muted">{m.email}</p></div></Td>
+                    <Td label="Role">
                       {admin && m.userId !== user?.id ? (
-                        <Select aria-label={`Role for ${m.email}`} value={m.role} className="h-7 w-28 text-xs" onChange={(e) => { setError(null); setRole.mutate({ userId: m.userId, role: e.target.value as Role }); }}>
-                          {ROLES.map((r) => <option key={r} value={r} disabled={r === 'OWNER' && org?.role !== 'OWNER'}>{r.toLowerCase()}</option>)}
+                        <Select aria-label={`Role for ${m.email}`} value={m.role} className="h-8 w-28 text-[13px]" onChange={(e) => { setError(null); setRole.mutate({ userId: m.userId, role: e.target.value as Role }); }}>
+                          {ROLES.map((r) => <option key={r} value={r} disabled={r === 'OWNER' && org?.role !== 'OWNER'}>{titleCase(r)}</option>)}
                         </Select>
-                      ) : <span className="text-xs">{m.role.toLowerCase()}</span>}
+                      ) : <span className="text-[13px]">{titleCase(m.role)}</span>}
                     </Td>
-                    <Td className="text-xs text-muted">{timeAgo(m.joinedAt)}</Td>
+                    <Td label="Joined" className="text-xs text-muted">{timeAgo(m.joinedAt)}</Td>
                     <Td className="text-right">
                       {(admin || m.userId === user?.id) ? (
-                        <Button variant="ghost" size="sm" onClick={() => confirm(m.userId === user?.id ? 'Leave this organization?' : `Remove ${m.email}?`) && removeMember.mutate(m.userId)}>
+                        <Button variant="ghost" size="sm" onClick={async () => (await confirm(m.userId === user?.id ? { title: 'Leave this organization?', description: 'You will lose access until someone invites you again.', action: 'Leave organization' } : { title: `Remove ${m.name}?`, description: `${m.email} will lose access immediately.`, action: 'Remove member' })) && removeMember.mutate(m.userId)}>
                           {m.userId === user?.id ? 'Leave' : 'Remove'}
                         </Button>
                       ) : null}
                     </Td>
-                  </tr>
+                  </Tr>
                 ))}
               </tbody>
             </Table>
@@ -93,7 +94,7 @@ export default function OrganizationPage() {
               <ul className="divide-y divide-line">
                 {invites.data.map((i) => (
                   <li key={i.id} className="flex items-center justify-between px-4 py-2 text-[13px]">
-                    <span>{i.email} <span className="text-xs text-muted">· {i.role.toLowerCase()} · expires {fmtDate(i.expiresAt)}</span></span>
+                    <span>{i.email} <span className="block text-xs text-muted">{titleCase(i.role)}, expires {fmtDate(i.expiresAt)}</span></span>
                     <Button variant="ghost" size="sm" onClick={() => revoke.mutate(i.id)}>Revoke</Button>
                   </li>
                 ))}
@@ -112,16 +113,16 @@ export default function OrganizationPage() {
 
         {admin ? (
           <Panel title="Audit log" className="xl:col-span-3" flush>
-            {audit.isLoading ? <TableSkeleton cols={4} rows={4} /> : (
-              <Table>
+            {audit.isLoading ? <TableSkeleton cols={4} rows={4} /> : audit.isError ? <ErrorState error={audit.error} retry={() => audit.refetch()} /> : !audit.data?.items.length ? <p className="px-4 py-4 text-[13px] text-muted">No activity recorded yet.</p> : (
+              <Table stack>
                 <thead><tr><Th>When</Th><Th>Actor</Th><Th>Action</Th><Th>Details</Th></tr></thead>
                 <tbody>
                   {(audit.data?.items ?? []).map((a) => (
                     <tr key={a.id}>
-                      <Td className="text-xs text-muted">{fmtDate(a.createdAt)}</Td>
-                      <Td className="text-xs">{a.actorEmail ?? 'system'}</Td>
-                      <Td><Mono>{a.action}</Mono></Td>
-                      <Td className="max-w-md truncate text-xs text-muted"><Mono>{JSON.stringify(a.metadata)}</Mono></Td>
+                      <Td label="When" className="whitespace-nowrap text-xs text-muted">{fmtDate(a.createdAt)}</Td>
+                      <Td label="Actor" className="text-xs">{a.actorEmail ?? 'system'}</Td>
+                      <Td label="Action"><Mono>{a.action}</Mono></Td>
+                      <Td label="Details" className="max-w-md truncate text-xs text-muted"><Mono>{JSON.stringify(a.metadata)}</Mono></Td>
                     </tr>
                   ))}
                 </tbody>

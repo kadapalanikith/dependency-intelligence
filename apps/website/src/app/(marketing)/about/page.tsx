@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'About', description: 'Why we are bui
 export default function About() {
   return (
     <>
-      <Hero eyebrow="About" title="Modern software is mostly other people’s software.">
+      <Hero title="Modern software is mostly other people’s software.">
         A typical service depends on hundreds of open-source packages and a handful of external APIs, each of which can break, degrade or become vulnerable without warning.
       </Hero>
       <Section title="The problem">

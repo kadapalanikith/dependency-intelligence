@@ -3,15 +3,23 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Badge, EmptyState, ErrorState, Mono, PageHeader, Panel, SeverityBadge, Skeleton, Table, Td, Th, fmtDate } from '@/components/ui';
+import { Badge, DetailSkeleton, EmptyState, ErrorState, Mono, PageHeader, Panel, SeverityBadge, Stat, Table, Td, Th, Tr, fmtDate } from '@/components/ui';
+import { SeverityGlyph } from '@/components/glyphs';
+import { RouteMap } from '@/components/route-map';
 import { api, useOrg } from '@/lib/session';
 
 export default function AdvisoryDetail() {
   const { id } = useParams<{ id: string }>();
   const { orgId } = useOrg();
   const q = useQuery({ queryKey: ['advisory', orgId, id], queryFn: () => api.vulnerabilities.advisory(orgId, id) });
-  if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
-  if (!q.data) return <Skeleton className="h-48" />;
+  if (q.isError && !q.data)
+    return (
+      <>
+        <PageHeader title="Advisory" parent={{ href: '/dashboard/vulnerabilities', label: 'Vulnerabilities' }} />
+        <ErrorState error={q.error} retry={() => q.refetch()} />
+      </>
+    );
+  if (!q.data) return <DetailSkeleton />;
   const { advisory: a, impact } = q.data;
   const safeRefs = a.references.filter((r) => /^https?:\/\//.test(r.url));
 
@@ -19,32 +27,46 @@ export default function AdvisoryDetail() {
     <>
       <PageHeader
         title={a.sourceId}
+        mono
+        parent={{ href: '/dashboard/vulnerabilities', label: 'Vulnerabilities' }}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <SeverityBadge severity={a.severity} />
             {a.malicious ? <Badge className="bg-down-bg text-down">malicious package</Badge> : null}
-            {a.withdrawnAt ? <Badge className="bg-sunken text-muted">withdrawn</Badge> : null}
+            {a.withdrawnAt ? <Badge className="bg-surface text-muted">withdrawn</Badge> : null}
             <span>{a.summary}</span>
           </span>
         }
-      />
-      <div className="grid gap-4 lg:grid-cols-3">
+      >
+        <div className="mt-5 grid grid-cols-2 gap-x-6 border-t border-line pt-3 sm:grid-cols-4">
+          <Stat label="Projects affected" value={impact.projects.length} />
+          <Stat label="Repositories" value={new Set(impact.projects.flatMap((p) => p.repositories)).size} />
+          <Stat label="Installed versions" value={new Set(impact.projects.flatMap((p) => p.installedVersions)).size} />
+          <Stat label="CVSS score" value={a.cvssScore?.toFixed(1) ?? 'None'} />
+        </div>
+      </PageHeader>
+      <div className="grid gap-6 lg:grid-cols-3">
         <Panel title={`Impact in your organization (${impact.projects.length} project${impact.projects.length === 1 ? '' : 's'})`} className="lg:col-span-2" flush>
           {!impact.projects.length ? (
-            <EmptyState title="Not affecting any current dependency" description="Either no project uses an affected version, or the finding was resolved by an upgrade." />
+            <EmptyState tone="clear" title="Not affecting any current dependency" description="Either no project uses an affected version, or the finding was resolved by an upgrade." />
           ) : (
-            <Table>
-              <thead><tr><Th>Project</Th><Th>Repositories</Th><Th>Installed versions</Th></tr></thead>
+            <>
+            <div className="px-4 pb-5 pt-2">
+              <RouteMap origin={{ id: a.id, label: a.sourceId, mono: true, sub: impact.subject.label === a.sourceId ? undefined : impact.subject.label, icon: <SeverityGlyph severity={a.severity} className="text-accent" /> }} stops={impact.projects.map((p) => ({ id: p.id, label: p.name, href: `/dashboard/projects/${p.id}`, sub: p.installedVersions.join(', '), mono: true }))} empty="" />
+            </div>
+            <Table stack>
+              <thead className="border-t border-line"><tr><Th>Project</Th><Th>Repositories</Th><Th>Installed versions</Th></tr></thead>
               <tbody>
                 {impact.projects.map((p) => (
-                  <tr key={p.id}>
+                  <Tr key={p.id}>
                     <Td><Link className="font-medium hover:underline" href={`/dashboard/projects/${p.id}`}>{p.name}</Link></Td>
-                    <Td>{p.repositories.length ? p.repositories.map((r) => <Mono key={r} className="block">{r}</Mono>) : <span className="text-xs text-subtle">manual registration</span>}</Td>
-                    <Td><Mono>{p.installedVersions.join(', ')}</Mono></Td>
-                  </tr>
+                    <Td label="Repositories">{p.repositories.length ? <div>{p.repositories.map((r) => <Mono key={r} className="block">{r}</Mono>)}</div> : <span className="text-xs text-subtle">manual registration</span>}</Td>
+                    <Td label="Installed"><Mono>{p.installedVersions.join(', ')}</Mono></Td>
+                  </Tr>
                 ))}
               </tbody>
             </Table>
+            </>
           )}
         </Panel>
         <Panel title="Advisory record">
@@ -59,7 +81,7 @@ export default function AdvisoryDetail() {
         </Panel>
         {a.details ? (
           <Panel title="Details" className="lg:col-span-2">
-            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted">{a.details}</p>
+            <p className="max-w-[75ch] whitespace-pre-wrap text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">{a.details}</p>
           </Panel>
         ) : null}
         {safeRefs.length ? (
@@ -67,7 +89,7 @@ export default function AdvisoryDetail() {
             <ul className="space-y-1.5 text-[13px]">
               {safeRefs.slice(0, 20).map((r, i) => (
                 <li key={i} className="truncate">
-                  <span className="mr-1.5 text-[11px] uppercase text-subtle">{r.type.toLowerCase()}</span>
+                  <span className="mr-2 text-xs text-subtle">{r.type.toLowerCase()}</span>
                   <a href={r.url} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">{r.url.replace(/^https?:\/\//, '')}</a>
                 </li>
               ))}

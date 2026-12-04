@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+import { duration, titleCase } from '@di/shared-types';
 import { api, errorMessage, useSession } from '@/session';
-import { ago, Button, ErrorView, Loading, Row, Section, SeverityPill, useTheme } from '@/ui';
+import { Badge, Button, canWrite, Columns, Figures, FormError, Load, Panel, Row, Screen, SeverityBadge, Skeleton, Text, useTheme } from '@/ui';
+import { RouteMap, Timeline } from '@/viz';
+import { confirm } from '@/confirm';
 
 export default function IncidentScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const { orgId, org } = useSession();
   const q = useQuery({ queryKey: ['incident', orgId, id], queryFn: () => api.incidents.get(orgId, id), enabled: !!orgId });
@@ -14,49 +17,57 @@ export default function IncidentScreen() {
     mutationFn: () => api.incidents.resolve(orgId, id),
     onSuccess: (d) => {
       qc.setQueryData(['incident', orgId, id], d);
-      void qc.invalidateQueries({ queryKey: ['incidents-m'] });
+      for (const k of ['incidents-m', 'incidents-recent', 'overview']) void qc.invalidateQueries({ queryKey: [k, orgId] });
     },
   });
-  if (q.isLoading) return <Loading />;
-  if (q.isError) return <ErrorView message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
-  const i = q.data!;
-  const events = i.events ?? [];
+  const i = q.data;
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
-      <Stack.Screen options={{ title: i.kind === 'PROVIDER' ? 'Provider incident' : 'Incident' }} />
-      <SeverityPill severity={i.severity} />
-      <Text style={{ color: t.text, fontSize: 22, fontWeight: '700', marginTop: 8 }}>{i.title}</Text>
-      <Text style={{ color: t.textMuted, marginTop: 4, marginBottom: 16 }}>
-        {i.status.toLowerCase()} · opened {ago(i.openedAt)}
-        {i.resolvedAt ? ` · resolved ${ago(i.resolvedAt)}` : ''}
-      </Text>
-      {i.summary ? <Text style={{ color: t.text, marginBottom: 16, lineHeight: 21 }}>{i.summary}</Text> : null}
-      {i.kind === 'PROVIDER' ? <Text style={{ color: t.textSubtle, marginBottom: 16 }}>Reported by the provider status page, not by our own observations.</Text> : null}
-      <Section title="Affected projects">
-        {i.affectedProjects.map((p, idx) => (
-          <Row key={p.id} title={p.name} last={idx === i.affectedProjects.length - 1} />
-        ))}
-      </Section>
-      {i.serviceId ? (
-        <Section>
-          <Row title="Service observations" onPress={() => router.push(`/service/${i.serviceId}`)} last />
-        </Section>
-      ) : null}
-      {i.advisoryId ? (
-        <Section>
-          <Row title="Advisory and impact" onPress={() => router.push(`/advisory/${i.advisoryId}`)} last />
-        </Section>
-      ) : null}
-      <Section title="Timeline">
-        {events.map((e, idx) => (
-          <Row key={e.id} title={e.message} subtitle={`${e.type.replace(/_/g, ' ').toLowerCase()} · ${ago(e.at)}`} last={idx === events.length - 1} />
-        ))}
-      </Section>
-      {i.status !== 'RESOLVED' && org?.role !== 'VIEWER' ? (
-        <View style={{ marginBottom: 32 }}>
-          <Button title="Mark resolved" variant="secondary" disabled={resolve.isPending} onPress={() => resolve.mutate()} />
-        </View>
-      ) : null}
-    </ScrollView>
+    <Screen
+      q={q}
+      band={
+        i ? (
+          <>
+            <Text v="title">{i.title}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}><SeverityBadge severity={i.severity} /><Badge label={titleCase(i.kind)} /></View>
+            {i.summary ? <Text style={{ marginBottom: 6 }}>{i.summary}</Text> : null}
+            {i.kind === 'PROVIDER' ? <Text v="small" tone="textMuted">Reported by the provider’s status page, not by our own checks.</Text> : null}
+            <View style={{ height: 14 }} />
+            <Figures items={[{ label: 'Status', value: titleCase(i.status) }, { label: i.resolvedAt ? 'Lasted' : 'Open for', value: duration(i.openedAt, i.resolvedAt) }, { label: 'Projects affected', value: i.affectedProjects.length }]} />
+          </>
+        ) : undefined
+      }
+    >
+      <Load q={q} skeleton={<Skeleton figures />}>
+        {(d) => (
+          <Columns
+            left={
+              <Panel title="Timeline" note="With the time between updates">
+                {d.events?.length ? <Timeline events={d.events} /> : <Text v="small" tone="textMuted">No updates recorded.</Text>}
+              </Panel>
+            }
+            right={
+              <>
+                <Panel title="What it reaches">
+                  <RouteMap origin={{ label: titleCase(d.kind), sub: d.status === 'RESOLVED' ? 'Resolved' : 'Ongoing' }} stops={d.affectedProjects.map((p) => ({ id: p.id, label: p.name, onPress: () => router.push(`/project/${p.id}`) }))} empty="No project is linked to this incident." />
+                </Panel>
+                {d.serviceId || d.advisoryId ? (
+                  <Panel title="Evidence" flush>
+                    {d.serviceId ? <Row title="Service observations" onPress={() => router.push(`/service/${d.serviceId}`)} last={!d.advisoryId} /> : null}
+                    {d.advisoryId ? <Row title="Advisory and impact" onPress={() => router.push(`/advisory/${d.advisoryId}`)} last /> : null}
+                  </Panel>
+                ) : null}
+                {d.status !== 'RESOLVED' && canWrite(org?.role) ? (
+                  <View style={{ gap: 8 }}>
+                    <Button title="Mark resolved" variant="secondary" busy={resolve.isPending} onPress={async () => { if (await confirm('Mark this incident resolved?', 'It closes for everyone in the organization.', 'Mark resolved')) resolve.mutate(); }} />
+                    <FormError>{resolve.isError ? errorMessage(resolve.error) : null}</FormError>
+                  </View>
+                ) : null}
+                <Text v="small" color={t.textSubtle}>Opened {new Date(d.openedAt).toLocaleString()}</Text>
+              </>
+            }
+          />
+        )}
+      </Load>
+    </Screen>
   );
 }
