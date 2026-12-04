@@ -1,10 +1,10 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderKanban, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Button, Dialog, EmptyState, ErrorState, Field, FormError, Input, PageHeader, Panel, Table, TableSkeleton, Td, Textarea, Th } from '@/components/ui';
+import { Button, Dialog, EmptyState, ErrorState, Field, FormError, Input, PageHeader, Panel, Table, TableSkeleton, Td, Textarea, Th, Tr } from '@/components/ui';
 import { api, canWrite, errorMessage, useOrg } from '@/lib/session';
 
 export default function Projects() {
@@ -26,9 +26,9 @@ export default function Projects() {
         ) : q.isError ? (
           <ErrorState error={q.error} retry={() => q.refetch()} />
         ) : !q.data?.length ? (
-          <EmptyState icon={FolderKanban} title="No projects yet" description="Create your first project, then connect a GitHub repository or register dependencies manually." action={writable ? <Button onClick={() => setOpen(true)}>Create project</Button> : null} />
+          <EmptyState title="No projects yet" description="Create your first project, then connect a GitHub repository or register dependencies manually." action={writable ? <Button onClick={() => setOpen(true)}>Create project</Button> : null} />
         ) : (
-          <Table>
+          <Table stack>
             <thead>
               <tr>
                 <Th>Project</Th>
@@ -40,16 +40,16 @@ export default function Projects() {
             </thead>
             <tbody>
               {q.data.map((p) => (
-                <tr key={p.id} className="hover:bg-sunken/60">
+                <Tr key={p.id}>
                   <Td>
-                    <Link href={`/dashboard/projects/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
-                    {p.description ? <p className="text-xs text-muted">{p.description}</p> : null}
+                    <div><Link href={`/dashboard/projects/${p.id}`} className="text-sm font-semibold hover:underline">{p.name}</Link>
+                    {p.description ? <p className="text-xs text-muted">{p.description}</p> : null}</div>
                   </Td>
-                  <Td className="tabular text-right">{p.counts.repositories}</Td>
-                  <Td className="tabular text-right">{p.counts.dependencies}</Td>
-                  <Td className="tabular text-right">{p.counts.services}</Td>
-                  <Td className={`tabular text-right ${p.counts.openIncidents ? 'font-semibold text-down' : ''}`}>{p.counts.openIncidents}</Td>
-                </tr>
+                  <Td label="Repositories" className="tabular text-right">{p.counts.repositories}</Td>
+                  <Td label="Dependencies" className="tabular text-right">{p.counts.dependencies}</Td>
+                  <Td label="Services" className="tabular text-right">{p.counts.services}</Td>
+                  <Td label="Open incidents" className={`tabular text-right ${p.counts.openIncidents ? 'font-semibold text-down' : ''}`}>{p.counts.openIncidents}</Td>
+                </Tr>
               ))}
             </tbody>
           </Table>

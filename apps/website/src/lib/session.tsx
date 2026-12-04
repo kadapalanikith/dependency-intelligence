@@ -120,6 +120,7 @@ interface OrgValue {
   org: OrganizationDto | null;
   orgId: string;
   loading: boolean;
+  error: Error | null;
   select(id: string): void;
   refetch(): void;
 }
@@ -142,6 +143,7 @@ export function OrgProvider({ children }: { children: React.ReactNode }) {
     org,
     orgId: org?.id ?? '',
     loading: q.isLoading,
+    error: q.data ? null : q.error,
     select: (id) => {
       setSelected(id);
       try {

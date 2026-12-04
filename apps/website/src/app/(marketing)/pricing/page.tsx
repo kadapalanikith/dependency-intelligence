@@ -34,17 +34,17 @@ const plans = [
 export default function Pricing() {
   return (
     <>
-      <Hero eyebrow="Pricing" title="Start free. Scale when your dependency graph does." />
-      <section className="mx-auto grid max-w-6xl gap-4 px-6 py-14 md:grid-cols-3">
+      <Hero title="Start free. Scale when your dependency graph does." />
+      <section className="mx-auto grid max-w-6xl gap-6 px-6 py-16 md:grid-cols-3">
         {plans.map((p) => (
-          <div key={p.name} className={cn('flex flex-col rounded-lg border bg-surface p-6', p.highlight ? 'border-accent' : 'border-line')}>
-            <h2 className="font-semibold">{p.name}</h2>
-            <p className="mt-3 text-2xl font-semibold tracking-tight">{p.price}</p>
-            <p className="mt-1 text-xs text-subtle">{p.note}</p>
-            <ul className="mt-6 flex-1 space-y-2 text-[13px]">
+          <div key={p.name} className={cn('flex flex-col rounded-lg border p-6', p.highlight ? 'stage border-transparent' : 'border-line bg-surface')}>
+            <h2 className="display text-lg">{p.name}</h2>
+            <p className="display mt-3 text-3xl">{p.price}</p>
+            <p className="mt-1.5 text-[13px] text-subtle">{p.note}</p>
+            <ul className="mt-6 flex-1 space-y-2.5 text-sm">
               {p.features.map((f) => (
                 <li key={f} className="flex gap-2">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
                   {f}
                 </li>
               ))}

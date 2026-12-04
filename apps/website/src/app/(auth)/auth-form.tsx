@@ -36,10 +36,10 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <div className="rounded-lg border border-line bg-surface p-6 shadow-sm">
-      <h1 className="text-lg font-semibold">{mode === 'login' ? 'Sign in' : 'Create your account'}</h1>
-      <p className="mt-1 text-[13px] text-muted">{mode === 'login' ? 'Welcome back.' : 'Free for small teams. No credit card.'}</p>
-      <form onSubmit={onSubmit} className="mt-5 space-y-4" noValidate>
+    <div>
+      <h1 className="display text-[28px]">{mode === 'login' ? 'Sign in' : 'Create your account'}</h1>
+      <p className="mt-2 text-sm text-muted">{mode === 'login' ? 'Welcome back.' : 'Free for small teams. No credit card.'}</p>
+      <form onSubmit={onSubmit} className="mt-7 space-y-4" noValidate>
         <FormError message={error} />
         {mode === 'register' ? (
           <Field label="Name" htmlFor="name">
@@ -56,14 +56,15 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
         </Button>
       </form>
-      <p className="mt-5 text-center text-[13px] text-muted">
+      <p className="mt-6 text-[13px] text-muted">
         {mode === 'login' ? (
           <>
-            New here? <Link className="text-accent hover:underline" href={`/register${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`}>Create an account</Link>
+            <Link className="mb-3 block text-accent underline underline-offset-2" href="/forgot-password">Forgot your password?</Link>
+            New here? <Link className="text-accent underline underline-offset-2" href={`/register${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`}>Create an account</Link>
           </>
         ) : (
           <>
-            Already have an account? <Link className="text-accent hover:underline" href={`/login${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`}>Sign in</Link>
+            Already have an account? <Link className="text-accent underline underline-offset-2" href={`/login${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`}>Sign in</Link>
           </>
         )}
       </p>
