@@ -41,6 +41,10 @@ export function appRouteFor(link: string | null | undefined): string | null {
   if (inc) return `/incident/${inc[1]}`;
   const adv = /\/dashboard\/vulnerabilities\/([\w-]+)/.exec(link);
   if (adv) return `/advisory/${adv[1]}`;
+  const prj = /\/dashboard\/projects\/([\w-]+)/.exec(link);
+  if (prj) return `/project/${prj[1]}`;
+  const dep = /\/dashboard\/dependencies\/([\w-]+)/.exec(link);
+  if (dep) return `/dependency/${dep[1]}`;
   const svc = /service=([\w-]+)/.exec(link);
   if (svc) return `/service/${svc[1]}`;
   return null;

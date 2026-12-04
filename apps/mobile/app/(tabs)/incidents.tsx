@@ -1,50 +1,48 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
-import { api, errorMessage, useSession } from '@/session';
-import { ago, Empty, ErrorView, Loading, Row, SeverityPill, useTheme } from '@/ui';
-
-const FILTERS = [
-  { key: 'OPEN', label: 'Open' },
-  { key: '', label: 'All' },
-  { key: 'RESOLVED', label: 'Resolved' },
-] as const;
+import { View } from 'react-native';
+import { duration, titleCase } from '@di/shared-types';
+import { api, useSession } from '@/session';
+import { Band, Chips, Empty, ListScreen, plural, Row, SeverityBadge, Text } from '@/ui';
+import { IncidentLanes } from '@/viz';
 
 export default function Incidents() {
-  const t = useTheme();
   const { orgId } = useSession();
-  const [status, setStatus] = useState<string>('OPEN');
+  const [status, setStatus] = useState<'' | 'OPEN' | 'MONITORING' | 'RESOLVED'>('');
+  const recent = useQuery({ queryKey: ['incidents-recent', orgId], queryFn: () => api.incidents.list(orgId, { pageSize: 8 }), enabled: !!orgId, refetchInterval: 60_000 });
   const q = useInfiniteQuery({
     queryKey: ['incidents-m', orgId, status],
     queryFn: ({ pageParam }) => api.incidents.list(orgId, { status: status || undefined, page: pageParam, pageSize: 30 }),
     initialPageParam: 1,
-    getNextPageParam: (last) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
+    getNextPageParam: (l) => (l.page * l.pageSize < l.total ? l.page + 1 : undefined),
+    placeholderData: keepPreviousData,
     enabled: !!orgId,
   });
-  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', gap: 8, padding: 12 }} accessibilityRole="tablist">
-        {FILTERS.map((f) => (
-          <Pressable key={f.label} accessibilityRole="tab" accessibilityState={{ selected: status === f.key }} onPress={() => setStatus(f.key)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: status === f.key ? t.accent : t.surface, borderWidth: 1, borderColor: t.border }}>
-            <Text style={{ color: status === f.key ? t.accentText : t.text, fontWeight: '600' }}>{f.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {q.isLoading ? <Loading /> : q.isError ? <ErrorView message={errorMessage(q.error)} onRetry={() => q.refetch()} /> : (
-        <FlatList
-          data={items}
-          keyExtractor={(i) => i.id}
-          contentContainerStyle={{ backgroundColor: t.surface }}
-          refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}
-          onEndReached={() => q.hasNextPage && q.fetchNextPage()}
-          ListEmptyComponent={<Empty title="No incidents" body="Incidents open automatically from confirmed outages, critical advisories and provider reports." />}
-          renderItem={({ item }) => (
-            <Row title={item.title} subtitle={`${item.status.toLowerCase()} · ${item.kind.toLowerCase()} · ${ago(item.openedAt)}${item.affectedProjects.length ? ` · ${item.affectedProjects.map((p) => p.name).join(', ')}` : ''}`} right={<SeverityPill severity={item.severity} />} onPress={() => router.push(`/incident/${item.id}`)} />
-          )}
+    <ListScreen
+      q={q}
+      keyOf={(i) => i.id}
+      head={
+        <>
+          <Band>
+            <Text v="title" style={{ marginBottom: recent.data?.items.length ? 12 : 0 }}>Incidents</Text>
+            {recent.data ? <IncidentLanes items={recent.data.items} /> : null}
+          </Band>
+          <View style={{ paddingHorizontal: 16, paddingVertical: 14, width: '100%', maxWidth: 1080, alignSelf: 'center' }}>
+            <Chips label="Incident status" value={status} onChange={setStatus} options={[{ key: '', label: 'All' }, { key: 'OPEN', label: 'Open' }, { key: 'MONITORING', label: 'Monitoring' }, { key: 'RESOLVED', label: 'Resolved' }]} />
+          </View>
+        </>
+      }
+      empty={status ? <Empty title={`No ${status.toLowerCase()} incidents`} action={{ title: 'Show all', onPress: () => setStatus('') }} /> : <Empty clear title="No incidents" body="Incidents open automatically from confirmed outages, critical advisories and provider reports." />}
+      render={(i) => (
+        <Row
+          title={i.title}
+          sub={`${titleCase(i.kind)}, ${i.status.toLowerCase()} ${i.resolvedAt ? 'after' : 'for'} ${duration(i.openedAt, i.resolvedAt)}${i.affectedProjects.length ? `. Reaches ${i.affectedProjects.length < 3 ? i.affectedProjects.map((p) => p.name).join(' and ') : plural(i.affectedProjects.length, 'project')}` : ''}`}
+          right={<SeverityBadge severity={i.severity} />}
+          onPress={() => router.push(`/incident/${i.id}`)}
         />
       )}
-    </View>
+    />
   );
 }

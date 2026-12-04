@@ -15,8 +15,8 @@ test('mobile app signs in and shows real data', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Needs attention')).toBeVisible({ timeout: 20_000 });
   await page.getByRole('tab', { name: /Security/ }).click();
-  // Inactive tab screens stay mounted; Security rows are named "package@version advisory · …".
-  const finding = page.getByRole('button', { name: /^[@\w./-]+@[\w.+-]+ (MALICIOUS · )?GHSA-/ }).first();
+  // Inactive tab screens stay mounted; Security rows are named "package@version advisory in project".
+  const finding = page.getByRole('button', { name: /^[@\w./-]+@[\w.+-]+\s*GHSA-/ }).first();
   await expect(finding).toBeVisible();
   await finding.click();
   await expect(page.getByText(/impact \(/i)).toBeVisible();
