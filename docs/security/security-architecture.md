@@ -21,6 +21,10 @@ See ADR-006. Additional rules:
   dummy hash verify.
 - Refresh token rotation is transactional; reuse revokes the family and is audit-logged.
 - Logout revokes the refresh family. Password change revokes all families.
+- Email links (reset, confirmation) carry a random single-use token in the URL fragment, stored hashed and
+  claimed atomically. Forgot-password always answers 202; links are capped per account. A reset revokes every
+  session. Confirmation needs a click so mail scanners cannot consume it. Queue jobs holding a link are
+  removed within 1 hour.
 
 ## Authorization (RBAC)
 

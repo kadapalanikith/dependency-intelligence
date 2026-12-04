@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QUEUES, type TransactionalEmailJob } from '@di/shared-types';
+import { QueueService } from '../src/common/infra.module.js';
 import { auth, createOrg, createTestApp, resetDb, signUp, type TestContext } from './helpers.js';
 
 let ctx: TestContext;
@@ -10,6 +12,90 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await resetDb(ctx.prisma);
+});
+
+/** Reads links from queued email; no worker runs in these tests. */
+async function emailedTokens(to: string, path: string) {
+  const jobs = await ctx.app.get(QueueService)['queue'](QUEUES.notifications).getJobs(['waiting', 'delayed', 'prioritized', 'active']);
+  return jobs
+    .map((j) => j.data as TransactionalEmailJob)
+    .filter((d) => d.kind === 'transactional' && d.to === to)
+    .flatMap((d) => new RegExp(`/${path}#(\\S+)`).exec(d.text)?.[1] ?? []);
+}
+
+describe('email links', () => {
+  const forgot = (email: string) => ctx.http.post('/api/v1/auth/forgot-password').send({ email });
+  const reset = (token: string, password = 'a-brand-new-password') => ctx.http.post('/api/v1/auth/reset-password').send({ token, password });
+  const resetToken = async (email: string) => {
+    await forgot(email);
+    return vi.waitFor(async () => {
+      const [t] = await emailedTokens(email, 'reset-password');
+      if (!t) throw new Error('not queued yet');
+      return t;
+    });
+  };
+
+  it('answers identically for known and unknown accounts', async () => {
+    const u = await signUp(ctx);
+    const known = await forgot(u.email);
+    const unknown = await forgot('nobody@example.com');
+    expect([known.status, unknown.status]).toEqual([202, 202]);
+    expect(known.text).toBe(unknown.text);
+    expect(await emailedTokens('nobody@example.com', 'reset-password')).toEqual([]);
+  });
+
+  it('resets the password once, signs out every session and confirms the address', async () => {
+    const u = await signUp(ctx);
+    const token = await resetToken(u.email);
+    expect((await ctx.prisma.emailToken.findFirstOrThrow({ where: { userId: u.userId, purpose: 'PASSWORD_RESET' } })).tokenHash).not.toBe(token);
+    expect((await reset(token, 'short')).status).toBe(400);
+    expect((await reset(token)).status).toBe(204);
+    expect((await reset(token, 'attacker-second-use')).status).toBe(400);
+    const login = (password: string) => ctx.http.post('/api/v1/auth/login').send({ email: u.email, password });
+    expect((await login(u.password)).status).toBe(401);
+    const ok = await login('a-brand-new-password');
+    expect(ok.status).toBe(200);
+    expect(ok.body.user.emailVerified).toBe(true);
+    expect((await ctx.http.post('/api/v1/auth/refresh').set('x-client', 'mobile').send({ refreshToken: u.refreshToken })).status).toBe(401);
+  });
+
+  it('lets only one of two concurrent resets succeed', async () => {
+    const u = await signUp(ctx);
+    const token = await resetToken(u.email);
+    const codes = (await Promise.all([reset(token, 'first-racing-password'), reset(token, 'second-racing-password')])).map((r) => r.status);
+    expect(codes.sort()).toEqual([204, 400]);
+  });
+
+  it('rejects expired links and links for another purpose', async () => {
+    const u = await signUp(ctx);
+    const [verify] = await emailedTokens(u.email, 'verify-email');
+    expect((await reset(verify!)).status).toBe(400);
+    const token = await resetToken(u.email);
+    await ctx.prisma.emailToken.updateMany({ where: { userId: u.userId, purpose: 'PASSWORD_RESET' }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await reset(token)).status).toBe(400);
+  });
+
+  it('caps reset links per account', async () => {
+    const u = await signUp(ctx);
+    for (let i = 0; i < 5; i++) {
+      await forgot(u.email);
+      await vi.waitFor(async () => expect(await ctx.prisma.emailToken.count({ where: { userId: u.userId, purpose: 'PASSWORD_RESET' } })).toBe(Math.min(i + 1, 3)));
+    }
+    await new Promise((r) => setTimeout(r, 150));
+    expect(await ctx.prisma.emailToken.count({ where: { userId: u.userId, purpose: 'PASSWORD_RESET' } })).toBe(3);
+  });
+
+  it('verifies an address from the registration email', async () => {
+    const u = await signUp(ctx);
+    const [token] = await emailedTokens(u.email, 'verify-email');
+    expect((await ctx.http.get('/api/v1/auth/me').set(auth(u.token))).body.emailVerified).toBe(false);
+    expect((await ctx.http.post('/api/v1/auth/verify-email').send({ token })).status).toBe(204);
+    expect((await ctx.http.post('/api/v1/auth/verify-email').send({ token })).status).toBe(400);
+    expect((await ctx.http.get('/api/v1/auth/me').set(auth(u.token))).body.emailVerified).toBe(true);
+    expect((await ctx.http.post('/api/v1/auth/resend-verification')).status).toBe(401);
+    expect((await ctx.http.post('/api/v1/auth/resend-verification').set(auth(u.token))).status).toBe(202);
+    expect(await ctx.prisma.emailToken.count({ where: { userId: u.userId, purpose: 'EMAIL_VERIFICATION' } })).toBe(1);
+  });
 });
 
 describe('authentication', () => {

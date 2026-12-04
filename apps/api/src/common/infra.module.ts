@@ -71,7 +71,12 @@ export class QueueService implements OnApplicationShutdown {
   }
 
   email(data: TransactionalEmailJob) {
-    return this.queue(QUEUES.notifications).add('transactional', data, { backoff: { type: 'exponential', delay: 10_000 } });
+    return this.queue(QUEUES.notifications).add('transactional', data, {
+      backoff: { type: 'exponential', delay: 10_000 },
+      // These bodies carry single-use links, so they do not linger in Redis.
+      removeOnComplete: true,
+      removeOnFail: { age: 3600 },
+    });
   }
 
   async ping(): Promise<boolean> {
